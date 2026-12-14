@@ -7,9 +7,9 @@
   Use Claude models from Kiro in Claude Desktop on macOS and Windows.
 </p>
 <p align="center">
-  <a href="#接入-claude-desktop">接入 Claude Desktop</a> ·
-  <a href="#macos">macOS</a> ·
-  <a href="#windows">Windows</a> ·
+  <a href="#接入-claude-desktop">怎么用</a> ·
+  <a href="#macos">macOS 构建</a> ·
+  <a href="#windows">Windows 构建</a> ·
   <a href="#常见问题">常见问题</a> ·
   <a href="LICENSE">AGPL-3.0</a>
 </p>
@@ -23,26 +23,37 @@
   <sub>macOS 管理窗口 · 使用虚构账号与示例额度</sub>
 </p>
 
-## 日常怎么用
+## 接入 Claude Desktop
+
+### 第一步　登录 Kiro
+
+打开 Kiro Bridge，点击 **「＋ 添加账号」**，任选一种方式登录。若右下角提示「安装 Kiro」，请先点它安装所需组件。
+
+| 你手上有 | 在 Kiro Bridge 里怎么操作 |
+| --- | --- |
+| **账号和密码** | 选「官方登录」，按弹窗提示在浏览器打开授权页。选择对应的[登录方式](https://kiro.dev/docs/getting-started/authentication/)，按提示输入账号和密码并授权。登录成功后自动选中该账号。 |
+| **账号 JSON** | 选「导入 JSON…」，粘贴内容或点「选择文件…」，确认导入。导入只保存账号，需要再点目标账号旁的 **「切换」**。 |
+
+### 第二步　点击右上角的按钮
+
+确认目标账号旁显示 **「当前」**。右上角是同一个按钮，文字会随连接状态变化。
+
+1. **「连接桥接」**　点击后等待服务就绪。已经接入过的用户可能直接看到「打开 Claude」。
+2. **「接入 Claude」**　保存手头的任务，再点击并确认。Bridge 会请求退出 Claude Desktop 和 CC Switch，备份并更新配置，然后尝试重新打开 Claude Desktop。
+3. **「打开 Claude」**　如果 Claude Desktop 没有自动打开，点这个按钮。
+
+在 Claude Desktop 中选择 Kiro 提供的 Claude 模型，开始对话。可选模型取决于账号和当前网络。
+
+## 常用功能
 
 | 你想做的事 | Kiro Bridge 怎么处理 |
 | --- | --- |
 | 边等边看回复 | 回复逐段显示在 Claude Desktop 里，需要操作项目时，工具请求交回桌面端执行。 |
 | 关掉服务后接着聊 | 优先续接 Kiro 会话。无法原生续接时，尝试从客户端发来的历史恢复上下文。 |
-| 换个账号继续工作 | 支持官方登录和 JSON 导入，可手动查额度、切换账号。支持解析 Builder ID、Google 和 GitHub 凭据。 |
+| 换个账号继续工作 | 点击账号旁的「切换」，下一次请求会使用该账号。支持导入 Builder ID、Google 和 GitHub 的账号 JSON。 |
 | 恢复官方入口 | 接入前会备份桌面配置。macOS 可从菜单选择「恢复 Claude 官方入口」。 |
 
 **开发预览** · 当前提供 macOS 和 Windows 源码构建。Kiro Bridge 是独立开源项目，与 AWS、Kiro 和 Anthropic 无官方隶属关系。
-
-## 接入 Claude Desktop
-
-首次使用请先按 [macOS](#macos) 或 [Windows](#windows) 的说明构建应用。已有 Kiro Bridge 的用户可以直接从管理窗口开始。
-
-1. 选好 Kiro 账号，点击「连接桥接」，等待服务就绪。
-2. 保存手头的任务，再点击「接入 Claude」。Bridge 会请求退出 Claude Desktop 和 CC Switch，备份并写入桌面配置。
-3. 回到 Claude Desktop，从模型列表中选择 Kiro 提供的 Claude 模型，开始对话。
-
-可选模型取决于 Kiro 账号和当前网络。只有 Kiro 返回的模型列表中包含 Claude 时，才能选用对应的 Claude 模型。
 
 ## 从源码构建
 
@@ -56,9 +67,13 @@ cargo fetch --locked --manifest-path src/cc-switch/Cargo.toml
 
 ### macOS
 
-1. 准备 Xcode Command Line Tools，按 [Kiro CLI 官方指南](https://kiro.dev/docs/cli/setup/) 安装并登录。
+1. 准备 Xcode Command Line Tools。可按 [Kiro CLI 官方指南](https://kiro.dev/docs/cli/setup/) 安装依赖，也可以稍后在 Bridge 里点击「安装 Kiro」。
 2. 运行 `npm run build:desktop`，生成 `work/desktop-build/Kiro Bridge.app`。构建已包含 Rust 兼容模块。
-3. 首次使用时运行 `npm start`，生成 `work/data/config.json`。看到 `listening` 后按 `Ctrl+C` 停止服务，释放管理窗口要用的端口。
+3. 全新构建时，在项目根目录运行以下命令生成 `work/data/config.json`。这一步只初始化本地配置，无需登录或启动服务。
+
+   ```sh
+   node --input-type=module -e "import { loadConfig } from './src/config.js'; await loadConfig()"
+   ```
 4. 按 [launchd 模板](deploy/com.kirobridge.plist.example) 填写所有 `REPLACE_...` 占位符，保存为 `~/Library/LaunchAgents/com.kirobridge.plist`。使用本机绝对路径，保留模板里的端口和数据目录。模板启用了登录时启动与自动重启。
 5. 打开 `Kiro Bridge.app`，按上面的步骤[接入 Claude Desktop](#接入-claude-desktop)。
 
@@ -73,6 +88,10 @@ cargo fetch --locked --manifest-path src/cc-switch/Cargo.toml
 Windows 应用默认把数据保存在 `%USERPROFILE%\AppData\Local\KiroBridge\data`。旧版数据、系统代理、停止后台服务和构建细节见 [Windows 指南](src/windows/README.md)。
 
 ## 常见问题
+
+**Windows 怎么找到 Claude Desktop？**
+
+先安装 Claude Desktop，无需手动选择 `Claude.exe`。Bridge 通过 Windows 注册的 `claude://` 链接打开应用。如果按钮没反应，按 `Win + R`，输入 `claude://` 并回车，检查系统能否打开 Claude Desktop。详见 [Windows 启动与配置路径](src/windows/README.md#如何找到-claude-desktop)。
 
 **需要固定版本的 Kiro CLI 吗？**
 
