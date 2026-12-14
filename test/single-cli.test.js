@@ -1,0 +1,74 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
+import { loadConfig } from '../src/config.js';
+import { createApi } from '../src/api/server.js';
+import { AcpClient } from '../src/kiro/acp-client.js';
+
+test('single CLI keeps a pending tool alive when a background request arrives', async t => {
+  const dataDir = await mkdtemp(join(tmpdir(), 'kb-single-'));
+  const api = createApi({ config: { dataDir, apiKey: 'k', maxProcesses: 1, promptTimeout: 2000, turnTimeout: 3000 }, catalog: { data: [{ id: 'claude-test', kiroId: 'test' }] }, clientFactory: options => new AcpClient({ ...options, command: process.execPath, args: [resolve('test/fixtures/fake-tools-acp.mjs'), options.args[2]] }) });
+  await new Promise(r => api.server.listen(0, '127.0.0.1', r));
+  t.after(async () => { await api.close(); await rm(dataDir, { recursive: true, force: true }); });
+  const base = `http://127.0.0.1:${api.server.address().port}`;
+  const tools = [{ name: 'Probe', input_schema: { type: 'object', properties: {} } }];
+  const send = body => fetch(`${base}/v1/messages`, { method: 'POST', headers: { 'x-api-key': 'k', 'x-claude-code-session-id': 's1' }, body: JSON.stringify({ model: 'claude-test', ...body }) });
+  const messages = [{ role: 'user', content: 'USE_TOOL' }];
+  const first = await (await send({ tools, messages })).json();
+  const pending = [...api.manager.entries.values()][0];
+  assert.equal(pending.state, 'awaiting_tool_result');
+  const background = await send({ messages: [{ role: 'user', content: 'generate title' }] });
+  assert.equal(background.status, 200); await background.json();
+  assert.equal(pending.closed, false);
+  assert.equal(api.manager.entries.size, 1);
+  assert.equal((await fetch(`${base}/bridge/status`)).status, 401);
+  const status = await (await fetch(`${base}/bridge/status`, { headers: { 'x-api-key': 'k' } })).json();
+  assert.deepEqual(status, { effortControl: true, maxProcesses: null, sessions: 1, active: 1 });
+  const call = first.content.find(x => x.type === 'tool_use');
+  messages.push({ role: 'assistant', content: first.content }, { role: 'user', content: [{ type: 'tool_result', tool_use_id: call.id, content: 'done' }] });
+  assert.equal((await (await send({ tools, messages })).json()).stop_reason, 'end_turn');
+});
+
+test('four processes allow a safety check while the primary tool stays pending', async t => {
+  const dataDir = await mkdtemp(join(tmpdir(), 'kb-single-'));
+  const api = createApi({ config: { dataDir, apiKey: 'k', maxProcesses: 4, promptTimeout: 2000, turnTimeout: 3000 }, catalog: { data: [{ id: 'claude-test', kiroId: 'test' }] }, clientFactory: options => new AcpClient({ ...options, command: process.execPath, args: [resolve('test/fixtures/fake-tools-acp.mjs'), options.args[2]] }) });
+  await new Promise(r => api.server.listen(0, '127.0.0.1', r));
+  t.after(async () => { await api.close(); await rm(dataDir, { recursive: true, force: true }); });
+  const base = `http://127.0.0.1:${api.server.address().port}`;
+  const tools = [{ name: 'Probe', input_schema: { type: 'object', properties: {} } }];
+  const send = body => fetch(`${base}/v1/messages`, { method: 'POST', headers: { 'x-api-key': 'k', 'x-claude-code-session-id': 's1' }, body: JSON.stringify({ model: 'claude-test', ...body }) });
+  const messages = [{ role: 'user', content: 'USE_TOOL' }];
+  const first = await (await send({ tools, messages })).json();
+  const pending = [...api.manager.entries.values()][0];
+  assert.equal(pending.state, 'awaiting_tool_result');
+  const check = await send({ messages: [{ role: 'user', content: 'classify command safety' }] });
+  assert.equal(check.status, 200);
+  assert.equal((await check.json()).stop_reason, 'end_turn');
+  assert.equal(pending.state, 'awaiting_tool_result');
+  assert.equal(pending.closed, false);
+  assert.equal(api.manager.entries.size, 1);
+  assert.equal((await fetch(`${base}/bridge/status`)).status, 401);
+  const status = await (await fetch(`${base}/bridge/status`, { headers: { 'x-api-key': 'k' } })).json();
+  assert.deepEqual(status, { effortControl: true, maxProcesses: null, sessions: 1, active: 1 });
+  const call = first.content.find(x => x.type === 'tool_use');
+  messages.push({ role: 'assistant', content: first.content }, { role: 'user', content: [{ type: 'tool_result', tool_use_id: call.id, content: 'done' }] });
+  assert.equal((await (await send({ tools, messages })).json()).stop_reason, 'end_turn');
+});
+
+test('legacy process limits are ignored', async t => {
+  const dataDir = await mkdtemp(join(tmpdir(), 'kb-config-'));
+  t.after(() => rm(dataDir, { recursive: true, force: true }));
+  assert.equal((await loadConfig({ KB_DATA_DIR: dataDir })).maxProcesses, null);
+  await writeFile(join(dataDir, 'config.json'), JSON.stringify({ apiKey: 'k', maxProcesses: null }), { mode: 0o600 });
+  assert.equal((await loadConfig({ KB_DATA_DIR: dataDir })).maxProcesses, null);
+  await writeFile(join(dataDir, 'config.json'), JSON.stringify({ apiKey: 'k', maxProcesses: 1 }), { mode: 0o600 });
+  assert.equal((await loadConfig({ KB_DATA_DIR: dataDir })).maxProcesses, null);
+  await writeFile(join(dataDir, 'config.json'), JSON.stringify({ apiKey: 'k', maxProcesses: 20 }));
+  assert.equal((await loadConfig({ KB_DATA_DIR: dataDir })).maxProcesses, null);
+  await writeFile(join(dataDir, 'config.json'), JSON.stringify({ apiKey: 'k', maxProcesses: 21 }));
+  assert.equal((await loadConfig({ KB_DATA_DIR: dataDir })).maxProcesses, null);
+  await writeFile(join(dataDir, 'config.json'), JSON.stringify({ apiKey: 'k', maxProcesses: 0 }));
+  assert.equal((await loadConfig({ KB_DATA_DIR: dataDir })).maxProcesses, null);
+});

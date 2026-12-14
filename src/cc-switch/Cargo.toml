@@ -1,0 +1,23 @@
+[package]
+name = "kiro-cc-compat"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# Match the locked dependencies of CC Switch v3.20.4.
+[dependencies]
+async-stream = "=0.3.6"
+bytes = "=1.11.1"
+futures = "=0.3.32"
+log = "=0.4.29"
+serde = { version = "=1.0.228", features = ["derive"] }
+serde_json = "=1.0.149"
+tokio = { version = "=1.50.0", features = ["macros", "rt", "io-util", "io-std"] }
+
+[[bin]]
+name = "kiro-cc-compat"
+path = "main.rs"
+
+[profile.release]
+strip = true
+opt-level = "s"

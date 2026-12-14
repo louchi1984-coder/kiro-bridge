@@ -1,0 +1,90 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, mkdir, readFile, writeFile, rm, stat, symlink, access } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { createAccountHomes, migrateAccountHomes } from '../src/kiro/account-home.js';
+import { createCredentials } from '../src/desktop/credentials.js';
+import { atomicWrite, readObject } from '../src/desktop/profiles.js';
+import { hash } from '../src/conv/replay.js';
+
+export async function fixture(t) {
+  const dataDir = await mkdtemp(join(tmpdir(), 'kb-account-home-'));
+  t.after(() => rm(dataDir, { recursive: true, force: true }));
+  const h = { dataDir, calls: [], reject: false };
+  const run = async (command, args, { env }) => {
+    h.calls.push({ command, args, home: env.HOME });
+    assert.deepEqual(args, ['whoami', '--format', 'json']);
+    const db = join(env.HOME, 'Library/Application Support/kiro-cli/data.sqlite3');
+    await mkdir(join(db, '..'), { recursive: true });
+    execFileSync('/usr/bin/sqlite3', [db, 'CREATE TABLE IF NOT EXISTS auth_kv(key TEXT PRIMARY KEY,value TEXT); CREATE TABLE IF NOT EXISTS state(key TEXT PRIMARY KEY,value BLOB);']);
+    const rows = JSON.parse(execFileSync('/usr/bin/sqlite3', ['-json', db, 'SELECT value FROM auth_kv;'], { encoding: 'utf8' }) || '[]');
+    if (!rows.length) throw Object.assign(new Error('not logged in'), { code: 1, stdout: '{"account":null}' });
+    if (h.reject) throw Object.assign(new Error('private-token-must-not-leak'), { code: 1, stderr: 'expired private-token-must-not-leak' });
+    return { stdout: JSON.stringify(JSON.parse(rows[0].value)) };
+  };
+  h.homes = createAccountHomes({ root: dataDir, dataDir, environment: async () => ({ KB_KIRO_COMMAND: 'kiro-cli-chat', HOME: '/external', HTTPS_PROXY: 'http://127.0.0.1:7892' }), run });
+  h.account = n => ({ id: String(n).repeat(24), email: `${n}@example.test`, provider: 'BuilderId' });
+  h.snapshot = account => ({ version: 2, state: [], auth: [{ key: 'kirocli:odic:token', type: 'text', value: Buffer.from(JSON.stringify({ email: account.email, accountType: account.provider })).toString('hex') }] });
+  return h;
+}
+
+test('account creation verifies actual identity and uses private directories without touching external HOME', async t => {
+  const h = await fixture(t), a = h.account(1);
+  const result = await h.homes.create(a, h.snapshot(a));
+  assert.equal(result.home, join(h.dataDir, 'accounts', a.id, 'home'));
+  assert.equal(result.loginState, 'ready');
+  assert.equal((await stat(result.home)).mode & 0o777, 0o700);
+  assert.equal((await stat(join(result.home, 'Library/Application Support/kiro-cli/data.sqlite3'))).mode & 0o777, 0o600);
+  assert.equal(h.calls.length, 2); assert.ok(h.calls.every(c => c.home === result.home));
+  assert.equal((await h.homes.capture(a.id)).auth.length, 1);
+  await assert.rejects(h.homes.create(a, h.snapshot(a)), /存在/);
+});
+test('failed import removes only its new directory; wrong identity and unsafe paths are rejected', async t => {
+  const h = await fixture(t), a = h.account(1), b = h.account(2);
+  await h.homes.create(a, h.snapshot(a));
+  const before = await h.homes.capture(a.id);
+  await assert.rejects(h.homes.create(b, h.snapshot(a)), /身份/);
+  await assert.rejects(access(h.homes.home(b.id)), { code: 'ENOENT' });
+  h.reject = true;
+  await assert.rejects(h.homes.create(b, h.snapshot(b)), e => /过期/.test(e.message) && !e.message.includes('private-token'));
+  assert.deepEqual(await h.homes.capture(a.id), before);
+  assert.throws(() => h.homes.home('../outside'), /标识/);
+  const outside = join(h.dataDir, 'outside'); await mkdir(outside);
+  await symlink(outside, join(h.dataDir, 'accounts', b.id));
+  await assert.rejects(h.homes.remove(b.id), /链接|目录/);
+  await access(outside);
+});
+test('migration preserves failures, current refreshed credentials and snapshots; repeat does not overwrite ready accounts', async t => {
+  const h = await fixture(t), a = h.account(1), b = h.account(2);
+  const credentials = createCredentials({ root: h.dataDir, dataDir: h.dataDir, home: h.dataDir, storage: async () => 'file' });
+  await credentials.put(a.id, h.snapshot(a)); await credentials.put(b.id, h.snapshot(b));
+  await atomicWrite(join(h.dataDir, 'accounts.json'), JSON.stringify({ accounts: [a, b] }));
+  await atomicWrite(join(h.dataDir, 'config.json'), JSON.stringify({ kiroAccountId: a.id, isolatedKiroAuth: true }));
+  const sourceSessions = join(h.dataDir, 'old-sessions');
+  await mkdir(join(sourceSessions, 'cli'), { recursive: true });
+  for (const name of ['mine.json', 'mine.jsonl', 'other.json']) await writeFile(join(sourceSessions, 'cli', name), name);
+  const checkpoints = join(h.dataDir, 'sessions/accounts', hash(a.id)); await mkdir(checkpoints, { recursive: true });
+  await writeFile(join(checkpoints, 'checkpoint.json'), JSON.stringify({ sessionId: 'mine' }));
+  const metadata = await readFile(join(h.dataDir, 'accounts.json'));
+  const saved = await readFile(join(h.dataDir, 'account-credentials', b.id + '.json'));
+  const live = h.snapshot(a); live.state.push({ key: 'telemetryClientId', type: 'text', value: Buffer.from('latest').toString('hex') });
+  const create = h.homes.create;
+  h.homes.create = async (account, snapshot, options) => { h.reject = account.id === b.id; return create(account, snapshot, options); };
+  const migrate = () => migrateAccountHomes({ dataDir: h.dataDir, homes: h.homes, credentials, currentSnapshot: live, sourceSessions });
+  const result = await migrate();
+  assert.equal(result.accounts[0].loginState, 'ready');
+  assert.equal(result.accounts[1].loginState, 'login_required');
+  assert.deepEqual(await readFile(join(result.backup, 'accounts.json')), metadata);
+  assert.deepEqual(await readFile(join(result.backup, 'account-credentials', b.id + '.json')), saved);
+  assert.equal(await readFile(join(h.homes.home(a.id), '.kiro/sessions/cli/mine.jsonl'), 'utf8'), 'mine.jsonl');
+  await assert.rejects(access(join(h.homes.home(a.id), '.kiro/sessions/cli/other.json')), { code: 'ENOENT' });
+  await access(h.homes.home(b.id));
+  assert.deepEqual(await credentials.get(b.id), h.snapshot(b));
+  assert.equal((await h.homes.capture(a.id)).state.length, 1);
+  assert.equal((await readObject(join(h.dataDir, 'config.json'))).activeAccount, a.id);
+  const before = await h.homes.capture(a.id);
+  await migrate(); assert.deepEqual(await h.homes.capture(a.id), before);
+  assert.equal((await readObject(join(h.dataDir, 'accounts.json'))).accounts.length, 2);
+});

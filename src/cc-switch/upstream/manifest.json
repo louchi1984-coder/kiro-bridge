@@ -1,0 +1,55 @@
+{
+  "repository": "https://github.com/farion1231/cc-switch",
+  "ref": "v3.20.4",
+  "commit": "43e1d99084ed9b2f5dc252fd35c5adaf29d6876e",
+  "files": {
+    "streaming.rs": {
+      "source": "src-tauri/src/proxy/providers/streaming.rs",
+      "sha256": "f8aac207950e415da8f14c31a0bbc0834bce6819d8075dc5faa06d8296a041b2",
+      "modified": false
+    },
+    "sse.rs": {
+      "source": "src-tauri/src/proxy/sse.rs",
+      "sha256": "d74fa5e207fa4de5f47f076b1df9a78e96522e095a2cd8c087d6eebd82217634",
+      "modified": false
+    },
+    "LICENSE": {
+      "source": "LICENSE",
+      "sha256": "912b6a597d10c43b40a0909349ed95b052b17efb6502b4898e1b35dafb896755",
+      "modified": false
+    },
+    "desktop.rs": {
+      "source": "src-tauri/src/claude_desktop_config.rs",
+      "sha256": "d6ffde12bfb414680fcbf24f077941d65446bdad16c95e7472605c2cff8fb564",
+      "extracted_items": [
+        "pub struct ClaudeDesktopDefaultRoute",
+        "pub struct ResolvedModelRoute",
+        "struct InferenceModelSpec",
+        "pub fn is_claude_safe_model_id",
+        "fn inference_model_json",
+        "fn next_catalog_safe_route_id",
+        "fn build_gateway_profile",
+        "DEFAULT_PROXY_ROUTES",
+        "CLAUDE_ROUTE_PREFIX",
+        "ANTHROPIC_CLAUDE_ROUTE_PREFIX",
+        "ONE_M_CONTEXT_MARKER",
+        "CURRENT_OPUS_ROUTE_ID"
+      ]
+    },
+    "system.rs": {
+      "source": "src-tauri/src/proxy/providers/transform.rs",
+      "extracted_items": [
+        "strip_leading_anthropic_billing_header",
+        "ANTHROPIC_BILLING_HEADER_PREFIX"
+      ],
+      "sha256": "be33c76ca5a3187124f0756c081378d53c7a60292a35d3b637af065fbc87b7d0"
+    },
+    "web_search.rs": {
+      "source": "src-tauri/src/proxy/providers/transform_responses.rs",
+      "extracted_items": [
+        "web_search_results_from_action"
+      ],
+      "sha256": "01654141c7a2aace177d277526e9764e54638beb01691330bc0e2bc1daf57ffb"
+    }
+  }
+}

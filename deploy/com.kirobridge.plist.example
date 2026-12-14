@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.kirobridge</string>
+  <key>ProgramArguments</key>
+  <array><string>REPLACE_NODE_ABSOLUTE_PATH</string><string>src/main.js</string></array>
+  <key>WorkingDirectory</key><string>REPLACE_PROJECT_ABSOLUTE_PATH</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key><string>REPLACE_PATH_FOR_NODE_AND_KIRO</string>
+    <key>KB_PORT</key><string>47810</string>
+    <key>KB_DATA_DIR</key><string>REPLACE_PROJECT_ABSOLUTE_PATH/work/data</string>
+    <key>NO_PROXY</key><string>localhost,127.0.0.1,::1</string>
+  </dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>15</integer>
+  <key>StandardOutPath</key><string>REPLACE_HOME_ABSOLUTE_PATH/Library/Logs/kirobridge.log</string>
+  <key>StandardErrorPath</key><string>REPLACE_HOME_ABSOLUTE_PATH/Library/Logs/kirobridge.log</string>
+</dict>
+</plist>

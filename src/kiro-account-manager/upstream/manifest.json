@@ -1,0 +1,59 @@
+{
+  "repository": "https://github.com/chaogei/Kiro-account-manager",
+  "commit": "8f11db50f64cc4faf3f9c0dff8eca543c01cdc15",
+  "license": "AGPL-3.0",
+  "retrievedAt": "2026-10-18",
+  "files": [
+    {
+      "file": "auth.ts",
+      "source": "Kiro-account-manager/src/main/index.ts",
+      "url": "https://github.com/chaogei/Kiro-account-manager/blob/8f11db50f64cc4faf3f9c0dff8eca543c01cdc15/Kiro-account-manager/src/main/index.ts",
+      "lines": [
+        [
+          662,
+          766
+        ]
+      ],
+      "sha256": "d0be4c2315a41d942832b915015f37bb9e690d127228241b19ab342f4b4aa03d",
+      "completeSourceSha256": "4a2b7d0303d18acda1ed38922d4fb40586fdd981b23cf5869d1e943bf532e96b"
+    },
+    {
+      "file": "usage.ts",
+      "source": "Kiro-account-manager/src/main/index.ts",
+      "url": "https://github.com/chaogei/Kiro-account-manager/blob/8f11db50f64cc4faf3f9c0dff8eca543c01cdc15/Kiro-account-manager/src/main/index.ts",
+      "lines": [
+        [
+          1125,
+          1134
+        ],
+        [
+          1272,
+          1317
+        ]
+      ],
+      "sha256": "cf205960170316c59e491f6acf10f364f950057359263b8668388266d8407211",
+      "completeSourceSha256": "4a2b7d0303d18acda1ed38922d4fb40586fdd981b23cf5869d1e943bf532e96b"
+    },
+    {
+      "file": "account.ts",
+      "source": "Kiro-account-manager/src/renderer/src/types/account.ts",
+      "url": "https://github.com/chaogei/Kiro-account-manager/blob/8f11db50f64cc4faf3f9c0dff8eca543c01cdc15/Kiro-account-manager/src/renderer/src/types/account.ts",
+      "lines": null,
+      "sha256": "88a55a88c009c7e98e2f90684c791960244c0fb820f812bb9c3cdbf615a861b4",
+      "completeSourceSha256": "88a55a88c009c7e98e2f90684c791960244c0fb820f812bb9c3cdbf615a861b4"
+    },
+    {
+      "file": "LICENSE",
+      "source": "LICENSE",
+      "url": "https://github.com/chaogei/Kiro-account-manager/blob/8f11db50f64cc4faf3f9c0dff8eca543c01cdc15/LICENSE",
+      "lines": null,
+      "sha256": "04e91c16132a5cf5cf8e9cb7811bf294d1b40c0627ef1ee0d6b4137619f33160",
+      "completeSourceSha256": "04e91c16132a5cf5cf8e9cb7811bf294d1b40c0627ef1ee0d6b4137619f33160"
+    }
+  ],
+  "adaptations": {
+    "auth.js": "Port refreshOidcToken/refreshSocialToken/refreshTokenByMethod to ESM with injected Bridge transport. Keep status/error codes, omit upstream logging, preserve CLI profileArn, use nullish refresh-token fallback so empty server tokens still fail existing validation. No IDE fingerprinting or proxy server.",
+    "usage.js": "Extract normalizeResetDate and REST getUsageAndLimits response normalization. Preserve all raw fields including overage; reject invalid dates rather than throwing. Network endpoint unchanged.",
+    "../desktop/import-account.js": "Local adapter for Account/AccountExportData schema, arrays and flat input. Uses existing CLI snapshot converter and local account store; no copied upstream UUID/machineId generation, fabricated expiry or quota, IDE auth writes, auto-switching or scheduling."
+  }
+}

@@ -1,0 +1,32 @@
+# Default-deny the top level: runtime data, private logs and local builds stay local.
+/*
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/LICENSE
+!/package.json
+!/src/
+!/test/
+!/assets/
+!/deploy/
+!/docs/
+
+# Only the public deployment template and public documentation are included.
+/deploy/*
+!/deploy/com.kirobridge.plist.example
+/docs/*
+!/docs/OPEN_SOURCE.md
+!/docs/kiro-bridge-macos.png
+
+# Common generated and secret files must never enter the repository.
+**/.DS_Store
+**/node_modules/
+**/target/
+**/.env
+**/.env.*
+**/*.log
+**/*.sqlite
+**/*.sqlite3
+**/*.db
+**/*.pem
+**/*.key
